@@ -14,5 +14,6 @@
     <orderEntry type="sourceFolder" forTests="false" />
     <orderEntry type="module" module-name="main" />
     <orderEntry type="module" module-name="server" scope="TEST" />
+    <orderEntry type="library" name="io.javalin" level="project" />
   </component>
 </module>

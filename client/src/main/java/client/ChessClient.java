@@ -7,6 +7,7 @@ import com.google.gson.internal.Streams;
 import exception.ResponseException;
 import model.GameData;
 import model.UserData;
+import websocket.messages.ServerMessage;
 
 import java.util.*;
 
@@ -283,4 +284,7 @@ public class ChessClient {
     }
 
 
+    public void receiveMessage(ServerMessage serverMessage) {
+//        Needs a switch for all ServerMessages
+    }
 }

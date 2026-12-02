@@ -4,6 +4,9 @@ import chess.ChessGame;
 import com.google.gson.Gson;
 import io.javalin.*;
 import io.javalin.http.Context;
+import io.javalin.websocket.WsCloseContext;
+import io.javalin.websocket.WsConnectContext;
+import io.javalin.websocket.WsMessageContext;
 import model.GameData;
 import model.UserData;
 import org.jetbrains.annotations.NotNull;
@@ -33,8 +36,28 @@ public class Server {
                 .get("/game", this::listGames)
                 .post("/game", this::createGame)
                 .put("/game", this::joinGame)
+                .ws("/ws", ws -> {
+                    ws.onConnect(this::onConnect);
+                    ws.onMessage(this::onMessage);
+                    ws.onClose(this::onClose);
+//                    ws.onConnect(ctx -> System.out.println("WebSocket active"));
+//                    ws.onMessage(ctx -> System.out.println(ctx.message()));
+//                    ws.onClose(ctx -> System.out.println("WebSocket closed"));
+                });
 
                 ;
+    }
+
+    private void onClose(WsCloseContext ctx) {
+
+    }
+
+    private void onMessage(WsMessageContext ctx) {
+
+    }
+
+    private void onConnect(WsConnectContext ctx) {
+
     }
 
     private void joinGame(Context ctx) {
