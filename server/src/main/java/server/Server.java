@@ -40,24 +40,21 @@ public class Server {
                     ws.onConnect(this::onConnect);
                     ws.onMessage(this::onMessage);
                     ws.onClose(this::onClose);
-//                    ws.onConnect(ctx -> System.out.println("WebSocket active"));
-//                    ws.onMessage(ctx -> System.out.println(ctx.message()));
-//                    ws.onClose(ctx -> System.out.println("WebSocket closed"));
                 });
 
                 ;
     }
 
     private void onClose(WsCloseContext ctx) {
-
+        System.out.println("WebSocket active");
     }
 
     private void onMessage(WsMessageContext ctx) {
-
+        System.out.println(ctx.message());
     }
 
     private void onConnect(WsConnectContext ctx) {
-
+        System.out.println("WebSocket closed");
     }
 
     private void joinGame(Context ctx) {
