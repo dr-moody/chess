@@ -38,14 +38,16 @@ public class WebSocketManager extends Endpoint {
         session.getBasicRemote().sendText(json);
     }
 
-    @OnWebSocketMessage
-    public void onMessage(String message) {
-        ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
-        client.receiveMessage(serverMessage);
+    @Override
+    public void onOpen(Session session, EndpointConfig endpointConfig) {
+        session.addMessageHandler(String.class, this::onMessage);
     }
 
-    @Override
-    public void onOpen(Session session, EndpointConfig endpointConfig) {}
+    public void onMessage(String message) {
+        System.out.println(message);
+//        ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
+//        client.receiveMessage(serverMessage);
+    }
 
 
 
@@ -53,5 +55,7 @@ public class WebSocketManager extends Endpoint {
 
         WebSocketManager manager = new WebSocketManager(new ChessClient("8080"));
         manager.session.getBasicRemote().sendText("hello");
+        System.out.println("Waiting for a reply. Press Enter to disconnect.");
+        System.in.read();
     }
 }

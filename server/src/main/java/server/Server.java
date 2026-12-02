@@ -46,15 +46,16 @@ public class Server {
     }
 
     private void onClose(WsCloseContext ctx) {
-        System.out.println("WebSocket active");
+        System.out.println("WebSocket closed");
     }
 
     private void onMessage(WsMessageContext ctx) {
         System.out.println(ctx.message());
+        ctx.send(ctx.message());
     }
 
     private void onConnect(WsConnectContext ctx) {
-        System.out.println("WebSocket closed");
+        System.out.println("WebSocket active");
     }
 
     private void joinGame(Context ctx) {
