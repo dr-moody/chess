@@ -69,7 +69,7 @@ public class ChessClient {
                 };
             }
         } catch (Throwable ex) {
-            return "error";
+            return "error: " + ex.getMessage();
         }
     }
 
@@ -79,12 +79,13 @@ public class ChessClient {
         System.out.println("Please enter your password");
         String password = scanner.nextLine();
 
-        if (!username.isEmpty() && !password.isEmpty()) {
+        if (!username.isEmpty() || !password.isEmpty()) {
             auth = facade.login(new UserData(username, password, null));
+            state = SIGNEDIN;
+            return "Successfully logged in";
         }
 
-        state = SIGNEDIN;
-        return "Successfully logged in";
+        return "empty credentials not permitted";
 
     }
 
@@ -96,12 +97,15 @@ public class ChessClient {
         System.out.println("Please enter your email");
         String email = scanner.nextLine();
 
-        if (!username.isEmpty() && !password.isEmpty() && !email.isEmpty()) {
+        if (!username.isEmpty() || !password.isEmpty() || !email.isEmpty()) {
             auth = facade.register(new UserData(username, password, email));
+            state = SIGNEDIN;
+            return "Successfully registered and signed in";
         }
 
-        state = SIGNEDIN;
-        return "Successfully registered and signed in";
+        return "empty credentials not permitted";
+
+
     }
 
     private String createGame() throws ResponseException {
@@ -158,7 +162,7 @@ public class ChessClient {
              return drawBoard(gameNum - 1, color);
          }
          else {
-             return "error";
+             return "error: color already taken";
          }
     }
 

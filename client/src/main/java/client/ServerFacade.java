@@ -10,6 +10,7 @@ import exception.ResponseException;
 import model.GameData;
 import model.UserData;
 
+import java.awt.event.ItemEvent;
 import java.lang.reflect.Type;
 import java.net.http.HttpClient;
 import java.net.*;
@@ -18,6 +19,7 @@ import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Objects;
 
 public class ServerFacade {
@@ -45,7 +47,11 @@ public class ServerFacade {
     public String login (UserData user) throws ResponseException {
         var request = buildRequest("POST", "/session", user, null);
         var response = sendRequest(request);
-        return handleResponse(response, "authToken");
+        if (isSuccessful(response.statusCode())) {
+            return handleResponse(response, "authToken");
+        } else {
+            throw new ResponseException(null, "invalid credentials");
+        }
     }
 
 //    logout
@@ -58,7 +64,9 @@ public class ServerFacade {
     public ArrayList<GameData> listGames (String auth) throws ResponseException {
         var request = buildRequest("GET", "/game", null, new Header("authorization", auth));
         var response = sendRequest(request);
-        return handleListResponse(response);
+        var gamesList = handleListResponse(response);
+        gamesList.sort(Comparator.comparingInt(GameData::gameID));
+        return gamesList;
     }
 
 //    create game
