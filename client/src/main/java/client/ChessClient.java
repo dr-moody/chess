@@ -3,6 +3,7 @@ package client;
 import chess.ChessBoard;
 import chess.ChessGame;
 import chess.ChessPiece;
+import client.websocket.WebSocketManager;
 import com.google.gson.internal.Streams;
 import exception.ResponseException;
 import model.GameData;
@@ -26,6 +27,7 @@ public class ChessClient {
     public ChessClient (String serverUrl) {
         facade = new ServerFacade(serverUrl);
     }
+    private WebSocketManager socket = null;
 
     public void run() {
         System.out.println(" Welcome to the chess experience you've always dreamed of. Sign in to start.");
