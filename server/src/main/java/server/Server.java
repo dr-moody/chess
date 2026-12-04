@@ -74,7 +74,11 @@ public class Server {
                     command.getColor(),
                     ctx
             );
-            case RESIGN -> resign();
+            case RESIGN -> resign(
+                    command.getAuthToken(),
+                    command.getGameID(),
+                    command.getColor(),
+                    ctx);
         }
     }
 
@@ -156,13 +160,29 @@ public class Server {
             GameData game = service.serviceGameDAO.getGame(gameID);
 
             if (!Objects.equals(username, game.whiteUsername()) | !Objects.equals(username, game.blackUsername())) {
-                throw new DataAccessException("");
+                throw new DataAccessException("not playing");
+            }
+
+            if (!game.game().isGameOn()) {
+                throw new DataAccessException("game already over");
+            }
+
+            game.game().setGameOn(false);
+            service.serviceGameDAO.updateGame(game);
+
+            for (Session session : mapper.getSessions(gameID)) {
+                try {
+                    String content;
+                    content = username + " (" + color + ") resigned";
+                    session.getRemote().sendString(
+                            new Gson().toJson(new ServerMessage(NOTIFICATION, content))
+                    );
+                } catch (IOException _) {}
             }
 
 
-
-        } catch (DataAccessException _) {
-            ctx.send(new ServerMessage(ERROR, "error: failed to resign"));
+        } catch (DataAccessException e) {
+            ctx.send(new ServerMessage(ERROR, "error: failed to resign - " + e.getMessage()));
         }
     }
     
