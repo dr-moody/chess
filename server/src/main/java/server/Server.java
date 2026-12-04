@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.Objects;
 
+import static chess.ChessGame.TeamColor.WHITE;
 import static websocket.messages.ServerMessage.ServerMessageType.*;
 
 public class Server {
@@ -63,11 +64,16 @@ public class Server {
             case CONNECT -> connect(
                     command.getAuthToken(),
                     command.getGameID(),
-                    (new Gson().fromJson(ctx.message(), ConnectCommand.class)).color,
+                    command.getColor(),
                     ctx
             );
             case MAKE_MOVE -> makeMove();
-            case LEAVE -> leave();
+            case LEAVE -> leave(
+                    command.getAuthToken(),
+                    command.getGameID(),
+                    command.getColor(),
+                    ctx
+            );
             case RESIGN -> resign();
         }
     }
@@ -108,18 +114,62 @@ public class Server {
             ctx.send(new ServerMessage(ERROR, "error: not authenticated"));
         }
     }
-    
-    private void makeMove(String authToken, int gameID, ChessGame.TeamColor color, WsMessageContext ctx) {
-        
+
+    private void leave(String authToken, int gameID, ChessGame.TeamColor color, WsMessageContext ctx) {
+        mapper.remove(ctx.session);
+
+        if (color != null) {
+            try {
+                String username = service.serviceAuthDAO.verifyAuth(authToken);
+                GameData game = service.serviceGameDAO.getGame(gameID);
+                String white = game.whiteUsername();
+                String black = game.blackUsername();
+
+                if (color == WHITE) {
+                    white = null;
+                } else {
+                    black = null;
+                }
+
+                service.serviceGameDAO.updateGame(new GameData(gameID, white, black, game.gameName(), game.game()));
+
+                for (Session session : mapper.getSessions(gameID)) {
+                    try {
+                        String content;
+                        content = username + " (" + color + ") left the game";
+                        session.getRemote().sendString(
+                                new Gson().toJson(new ServerMessage(NOTIFICATION, content))
+                        );
+                    } catch (IOException _) {}
+                }
+
+            } catch (DataAccessException _) {
+                ctx.send(new ServerMessage(ERROR, "error: failed to leave"));
+            }
+        }
+    }
+
+    private void resign(String authToken, int gameID, ChessGame.TeamColor color, WsMessageContext ctx) {
+
+        try {
+            String username = service.serviceAuthDAO.verifyAuth(authToken);
+            GameData game = service.serviceGameDAO.getGame(gameID);
+
+            if (!Objects.equals(username, game.whiteUsername()) | !Objects.equals(username, game.blackUsername())) {
+                throw new DataAccessException("");
+            }
+
+
+
+        } catch (DataAccessException _) {
+            ctx.send(new ServerMessage(ERROR, "error: failed to resign"));
+        }
     }
     
-    private void leave() {
+    private void makeMove() {
         
     }
-    
-    private void resign() {
-        
-    }
+
 
     private void joinGame(Context ctx) {
         String authToken = ctx.header("authorization");
