@@ -31,6 +31,16 @@ public class ChessGame {
     private TeamColor turn;
     private ChessBoard currentBoard;
 
+    private boolean isGameOn = true;
+
+    public boolean isGameOn() {
+        return isGameOn;
+    }
+
+    public void setGameOn(boolean gameOn) {
+        isGameOn = gameOn;
+    }
+
     /**
      * @return Which team's turn it is
      */
