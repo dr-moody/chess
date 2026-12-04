@@ -2,6 +2,7 @@ package server;
 
 import chess.ChessGame;
 import com.google.gson.Gson;
+import dataaccess.DataAccessException;
 import io.javalin.*;
 import io.javalin.http.Context;
 import io.javalin.websocket.WsCloseContext;
@@ -9,23 +10,30 @@ import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsMessageContext;
 import model.GameData;
 import model.UserData;
-import org.jetbrains.annotations.NotNull;
+import org.eclipse.jetty.websocket.api.Session;
 import service.Service;
 import service.ServiceResponse;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ServerMessage;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Objects;
+
+import static websocket.messages.ServerMessage.ServerMessageType.*;
 
 public class Server {
 
     private final Javalin javalin;
     
     private Service service;
+    private SessionMapper mapper;
 
     public Server() {
 
         this.service = new Service("SQL");
+        this.mapper = new SessionMapper();
 
         javalin = Javalin.create(config -> config.staticFiles.add("web"))
 
@@ -45,17 +53,72 @@ public class Server {
                 ;
     }
 
-    private void onClose(WsCloseContext ctx) {
-        System.out.println("WebSocket closed");
+    private void onConnect(WsConnectContext ctx) {
+        System.out.println("WebSocket active");
     }
 
     private void onMessage(WsMessageContext ctx) {
-        System.out.println(ctx.message());
-        ctx.send(ctx.message());
+        UserGameCommand command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
+        switch (command.getCommandType()) {
+            case CONNECT -> connect(
+                    command.getAuthToken(),
+                    command.getGameID(),
+                    (new Gson().fromJson(ctx.message(), ConnectCommand.class)).color,
+                    ctx
+            );
+            case MAKE_MOVE -> makeMove();
+            case LEAVE -> leave();
+            case RESIGN -> resign();
+        }
     }
 
-    private void onConnect(WsConnectContext ctx) {
-        System.out.println("WebSocket active");
+    private void onClose(WsCloseContext ctx) {
+        System.out.println("WebSocket closed");
+    }
+    
+    private void connect(String authToken, int gameID, ChessGame.TeamColor color, WsMessageContext ctx) {
+        GameData game;
+        String username;
+        try {
+            username = service.serviceAuthDAO.verifyAuth(authToken);
+            try {
+                game = service.serviceGameDAO.getGame(gameID);
+                if (game == null) {throw new DataAccessException("");}
+
+                for (Session session : mapper.getSessions(gameID)) {
+                    try {
+                        String content;
+                        if (color != null) {
+                            content = username + " joined the game as " + color;
+                        } else {
+                            content = username + " joined the game as observer";
+                        }
+                        session.getRemote().sendString(
+                                new Gson().toJson(new ServerMessage(NOTIFICATION, content))
+                        );
+                    } catch (IOException _) {}
+                }
+
+                mapper.add(gameID, ctx.session);
+                ctx.send(new ServerMessage(LOAD_GAME, new Gson().toJson(game)));
+            } catch (DataAccessException _) {
+                ctx.send(new ServerMessage(ERROR, "error: invalid game"));
+            }
+        } catch (DataAccessException _) {
+            ctx.send(new ServerMessage(ERROR, "error: not authenticated"));
+        }
+    }
+    
+    private void makeMove(String authToken, int gameID, ChessGame.TeamColor color, WsMessageContext ctx) {
+        
+    }
+    
+    private void leave() {
+        
+    }
+    
+    private void resign() {
+        
     }
 
     private void joinGame(Context ctx) {
