@@ -1,6 +1,8 @@
 package server;
 
 import chess.ChessGame;
+import chess.ChessMove;
+import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import dataaccess.DataAccessException;
 import io.javalin.*;
@@ -13,6 +15,7 @@ import model.UserData;
 import org.eclipse.jetty.websocket.api.Session;
 import service.Service;
 import service.ServiceResponse;
+import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
 
@@ -67,7 +70,10 @@ public class Server {
                     command.getColor(),
                     ctx
             );
-            case MAKE_MOVE -> makeMove();
+            case MAKE_MOVE -> makeMove(
+                    new Gson().fromJson(ctx.message(), MakeMoveCommand.class),
+                    ctx
+            );
             case LEAVE -> leave(
                     command.getAuthToken(),
                     command.getGameID(),
@@ -180,14 +186,78 @@ public class Server {
                 } catch (IOException _) {}
             }
 
-
         } catch (DataAccessException e) {
             ctx.send(new ServerMessage(ERROR, "error: failed to resign - " + e.getMessage()));
         }
     }
     
-    private void makeMove() {
-        
+    private void makeMove(MakeMoveCommand command, WsMessageContext ctx) {
+        String authToken = command.getAuthToken();
+        int gameID = command.getGameID();
+        ChessGame.TeamColor color = command.getColor();
+        ChessMove move = command.move;
+
+        try {
+            String username = service.serviceAuthDAO.verifyAuth(authToken);
+            GameData game = service.serviceGameDAO.getGame(gameID);
+
+            if (!Objects.equals(username, game.whiteUsername()) | !Objects.equals(username, game.blackUsername())) {
+                throw new DataAccessException("not playing");
+            }
+
+            if (!game.game().isGameOn()) {throw new DataAccessException("game already over");}
+            if (game.game().getTeamTurn() != color) {throw new DataAccessException("not your turn");}
+
+            try {
+                game.game().makeMove(move);
+                service.serviceGameDAO.updateGame(game);
+
+                String stateContent = "";
+
+                if (game.game().isInCheckmate(color)) {
+                    stateContent = "checkmate";
+                    game.game().setGameOn(false);
+                    service.serviceGameDAO.updateGame(game);
+                }
+                if (game.game().isInStalemate(color)) {
+                    stateContent = "stalemate";
+                    game.game().setGameOn(false);
+                    service.serviceGameDAO.updateGame(game);
+                }
+                if (game.game().isInCheck(color)) {
+                    stateContent = "check";
+                }
+
+                for (Session session : mapper.getSessions(gameID)) {
+                    try {
+                        session.getRemote().sendString(
+                                new Gson().toJson(new ServerMessage(LOAD_GAME, new Gson().toJson(game)))
+                        );
+                        String content;
+                        content = username + " (" + color + ") moved " + move.toString();
+                        if (session != ctx.session) {
+                        session.getRemote().sendString(
+                                new Gson().toJson(new ServerMessage(NOTIFICATION, content))
+                        );
+                        }
+
+                        if (stateContent.isEmpty()) {
+                            session.getRemote().sendString(
+                                    new Gson().toJson(new ServerMessage(NOTIFICATION, stateContent))
+                            );
+                        }
+
+                    } catch (IOException _) {}
+                }
+
+            } catch (InvalidMoveException e) {
+                throw new DataAccessException(e.getMessage());
+            }
+
+
+        } catch (DataAccessException e) {
+            ctx.send(new ServerMessage(ERROR, "error: failed to make move - " + e.getMessage()));
+        }
     }
 
 
