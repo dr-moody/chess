@@ -38,15 +38,26 @@ public class SQLGameDAO implements GameDAO {
         if (null == DatabaseManager.selectOne("SELECT * FROM game WHERE gameID = " + game.gameID())) {
             return false;
         }
-        DatabaseManager.execute("DELETE FROM game WHERE gameID = " + game.gameID());
-        return createGame(game);
+
+        String gameJson = new Gson().toJson(game);
+        ArrayList<String> values = new ArrayList<>();
+        values.add(String.valueOf(game.gameID()));
+        values.add(game.whiteUsername());
+        values.add(game.blackUsername());
+        values.add(game.gameName());
+        values.add(gameJson);
+        values.add(String.valueOf(game.gameID()));
+
+        String sqlBlock = "UPDATE game SET gameID = ?, whiteUsername = ?, blackUsername = ?, gameName = ?, game = ? WHERE gameID = ?";
+        DatabaseManager.executeWithValues(sqlBlock, values);
+        return false;
     }
 
     @Override
     public GameData getGame(int gameID) throws DataAccessException {
         HashMap<String, String> gameMap = DatabaseManager.selectOne("SELECT * FROM game WHERE gameID = " + gameID);
         if (gameMap != null) {
-            ChessGame game = new Gson().fromJson(gameMap.get("game"), ChessGame.class);
+            ChessGame game = new Gson().fromJson(gameMap.get("game"), GameData.class).game();
             return new GameData(gameID, gameMap.get("whiteUsername"), gameMap.get("blackUsername"), gameMap.get("gameName"), game);
         }
         return null;

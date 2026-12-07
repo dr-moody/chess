@@ -15,12 +15,14 @@ import websocket.messages.ServerMessage;
 import java.io.IOException;
 import java.net.URI;
 
+import static websocket.messages.ServerMessage.ServerMessageType.*;
+
 public class WebSocketManager extends Endpoint {
 
     private Session session;
     private ChessClient client;
 
-    WebSocketManager (ChessClient client) throws DeploymentException, IOException {
+    public WebSocketManager(ChessClient client) throws DeploymentException, IOException {
         this.client = client;
         connectToServer();
     }
@@ -32,7 +34,7 @@ public class WebSocketManager extends Endpoint {
                 URI.create("ws://localhost:8080/ws"));
     }
 
-    private void send(UserGameCommand command) throws IOException {
+    public void send(UserGameCommand command) throws IOException {
         String json = new Gson().toJson(command);
 
         session.getBasicRemote().sendText(json);
@@ -45,18 +47,12 @@ public class WebSocketManager extends Endpoint {
 
     public void onMessage(String message) {
         ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
-        System.out.println(serverMessage.content);
+        switch (serverMessage.getServerMessageType()) {
+            case LOAD_GAME -> client.loadGame(message);
+            case NOTIFICATION -> client.notification(message);
+            case ERROR -> client.error(message);
+        }
 //        ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
 //        client.receiveMessage(serverMessage);
     }
-
-
-
-//    public static void main (String[] args) throws DeploymentException, IOException {
-//
-//        WebSocketManager manager = new WebSocketManager(new ChessClient("8080"));
-//        manager.session.getBasicRemote().sendText("hello");
-//        System.out.println("Waiting for a reply. Press Enter to disconnect.");
-//        System.in.read();
-//    }
 }

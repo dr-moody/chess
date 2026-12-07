@@ -1,33 +1,50 @@
 package client;
 
-import chess.ChessBoard;
-import chess.ChessGame;
-import chess.ChessPiece;
+import chess.*;
 import client.websocket.WebSocketManager;
+import com.google.gson.Gson;
 import com.google.gson.internal.Streams;
 import exception.ResponseException;
+import jakarta.websocket.DeploymentException;
 import model.GameData;
 import model.UserData;
+import websocket.commands.MakeMoveCommand;
+import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
+import websocket.messages.GameMessage;
+import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
+import java.io.IOException;
 import java.util.*;
 
 import static chess.ChessGame.TeamColor.BLACK;
 import static chess.ChessGame.TeamColor.WHITE;
+import static chess.ChessPiece.PieceType.*;
 import static client.State.*;
 import static ui.EscapeSequences.*;
 
 public class ChessClient {
     private State state = SIGNEDOUT;
     private String auth;
+    private String user;
+    private boolean inGame = false;
+    private GameData localGame;
+    private ChessGame.TeamColor localColor;
+    
     private ServerFacade facade;
 
     private Scanner scanner;
 
     public ChessClient (String serverUrl) {
         facade = new ServerFacade(serverUrl);
+        try {
+            socket = new WebSocketManager(this);
+        } catch (Exception _) {
+            System.out.println("Connection issue");
+        }
     }
-    private WebSocketManager socket = null;
+    private WebSocketManager socket;
 
     public void run() {
         System.out.println(" Welcome to the chess experience you've always dreamed of. Sign in to start.");
@@ -35,6 +52,7 @@ public class ChessClient {
 
         scanner = new Scanner(System.in);
         var result = "";
+
         while (!result.equals("quit")) {
             printPrompt();
             String line = scanner.nextLine();
@@ -60,7 +78,7 @@ public class ChessClient {
                     case "quit" -> "quit";
                     default -> help();
                 };
-            } else {
+            } else if (inGame == false) {
                 return switch (cmd) {
                     case "logout" -> logout();
                     case "create game" -> createGame();
@@ -70,10 +88,143 @@ public class ChessClient {
                     case "quit" -> "quit";
                     default -> help();
                 };
+            } else {
+                return switch (cmd) {
+                    case "redraw" -> drawBoard(localGame.game(), localColor, null);
+                    case "leave" -> leave();
+                    case "make move" -> makeMove();
+                    case "resign" -> resign();
+                    case "highlight" -> highlight();
+                    default -> help();
+                };
             }
         } catch (Throwable ex) {
             return "error: " + ex.getMessage();
         }
+    }
+
+    private String makeMove() {
+        boolean validMove = false;
+        ChessMove move;
+
+        while (validMove) {
+            System.out.println("First square:");
+            ChessPosition start = parse();
+            System.out.println("Second square:");
+            ChessPosition end = parse();
+
+            ChessPiece.PieceType promotion = null;
+
+            if (localGame.game().getBoard().getPiece(start).getPieceType() == ChessPiece.PieceType.PAWN &&
+                    ((end.getRow() == 7 && localColor == WHITE) || (end.getRow() == 0 && localColor == BLACK))) {
+
+                while (promotion == null) {
+                    System.out.println("What would you like to promote to?");
+                    System.out.println("Please enter q, r, b or n");
+                    String input = scanner.nextLine();
+
+                    promotion = switch (input) {
+                        case "q" -> QUEEN;
+                        case "r" -> ROOK;
+                        case "b" -> BISHOP;
+                        case "n" -> KNIGHT;
+                        default -> null;
+                    };
+
+                    if (promotion == null) {System.out.println("Invalid selection");}
+                }
+            }
+
+            move = new ChessMove(start, end, promotion);
+
+            if (localGame.game().validMoves(start).contains(move)) {validMove = true;}
+            else {System.out.println("Invalid move");}
+
+            try {
+                localGame.game().makeMove(move);
+                socket.send(new MakeMoveCommand(auth, localGame.gameID(), move));
+
+                return "Successfully moved";
+
+
+            } catch (Exception e) {
+                return "Error moving - " + e.getMessage();
+
+            }
+        }
+
+        return "Error moving";
+
+
+
+    }
+
+    private ChessPosition parse() {
+        int col = 0, row = 0;
+        String pieceSquare = "";
+
+        while (row == 0 && col == 0 && pieceSquare.length() != 2) {
+
+            System.out.println("Please enter a square i.e. (e4)");
+            pieceSquare = scanner.nextLine();
+
+            if (pieceSquare.length() == 2) {
+                row = Integer.parseInt(pieceSquare.substring(0, 1));
+                col = switch (pieceSquare.substring(0, 1)) {
+                    case "a" -> 0;
+                    case "b" -> 1;
+                    case "c" -> 2;
+                    case "d" -> 3;
+                    case "e" -> 4;
+                    case "f" -> 5;
+                    case "g" -> 6;
+                    case "h" -> 7;
+                    default -> 0;
+                };
+            }
+
+            if (1 <= row && row <=7 && col != 0) {
+                return new ChessPosition(row - 1, col);
+            }
+            System.out.println("Invalid square");
+        }
+        return null;
+    }
+
+    private String highlight() {
+
+        drawBoard(localGame.game(), localColor, parse());
+
+        return "Squares highlighted";
+    }
+
+    private String resign() {
+        System.out.println("Type 'y' to confirm resignation.");
+        String confirmation = scanner.nextLine();
+
+        if (Objects.equals(confirmation, "y")) {return "Skipped resignation";}
+
+        try {
+            socket.send(new UserGameCommand(UserGameCommand.CommandType.RESIGN, auth, localGame.gameID()));
+        } catch (Exception e) {
+            return "Error resigning: " + e.getMessage();
+        }
+
+        return "Successfully resigned. Good game.";
+    }
+
+    private String leave() {
+        try {
+            socket.send(new UserGameCommand(UserGameCommand.CommandType.LEAVE, auth, localGame.gameID()));
+        } catch (Exception e) {
+            return "Error leaving: " + e.getMessage();
+        }
+
+        localGame = null;
+        localColor = null;
+        inGame = false;
+
+        return "Successfully left the game";
     }
 
     private String login() throws ResponseException {
@@ -85,6 +236,7 @@ public class ChessClient {
         if (!username.isEmpty() || !password.isEmpty()) {
             auth = facade.login(new UserData(username, password, null));
             state = SIGNEDIN;
+            user = username;
             return "Successfully logged in";
         }
 
@@ -103,6 +255,7 @@ public class ChessClient {
         if (!username.isEmpty() || !password.isEmpty() || !email.isEmpty()) {
             auth = facade.register(new UserData(username, password, email));
             state = SIGNEDIN;
+            user = username;
             return "Successfully registered and signed in";
         }
 
@@ -123,6 +276,7 @@ public class ChessClient {
         facade.logout(auth);
         auth = "";
         state = SIGNEDOUT;
+        user = null;
 
         return "Logged out";
     }
@@ -162,7 +316,10 @@ public class ChessClient {
         }
         ChessGame.TeamColor color = colorText.equals("w") ? WHITE : BLACK;
          if (facade.joinGame(gameID, color, auth)) {
-             return drawBoard(gameNum - 1, color);
+             localGame = facade.listGames(auth).get(gameNum - 1);
+             localColor = color;
+             inGame = true;
+             return drawBoard(localGame.game(), localColor, null);
          }
          else {
              return "error: color already taken";
@@ -176,7 +333,11 @@ public class ChessClient {
 
         facade.joinGame(gameID, null, auth);
 
-        return drawBoard(gameNum - 1, WHITE);
+        localGame = facade.listGames(auth).get(gameNum - 1);
+        localColor = WHITE;
+        inGame = true;
+
+        return drawBoard(localGame.game(), localColor, null);
     }
 
     private String help() {
@@ -187,16 +348,25 @@ public class ChessClient {
                     - login
                     - register
                     """;
+        } else if (!inGame) {
+            return """
+                    - help
+                    - logout
+                    - create game
+                    - list games
+                    - play game
+                    - observe game
+                    - quit
+                    """;
+        } else {
+            return """
+                    - redraw
+                    - leave
+                    - make move
+                    - resign
+                    - highlight
+                    """;
         }
-        return """
-                - help
-                - logout
-                - create game
-                - list games
-                - play game
-                - observe game
-                - quit
-                """;
     }
 
     private ArrayList<Integer> getGameNum () throws ResponseException {
@@ -217,19 +387,28 @@ public class ChessClient {
         return new ArrayList<>(List.of(gameID, gameNum));
     }
 
-    private String drawBoard(int gameNum, ChessGame.TeamColor color) throws ResponseException {
-        ChessBoard gameBoard = facade.listGames(auth).get(gameNum).game().getBoard();
+    private String drawBoard(ChessGame game, ChessGame.TeamColor color, ChessPosition square) {
+        ChessBoard gameBoard = game.getBoard();
         ChessPiece[][] board = gameBoard.board();
 
-
         StringBuilder boardString = new StringBuilder();
+        HashSet<ChessMove> validMoves = game.validMoves(square);
+        HashSet<ChessPosition> validSquares = new HashSet<>();
 
-        if (color == WHITE) {
+        if (square != null) {
+            for (ChessMove move : validMoves) {
+                validSquares.add(move.getEndPosition());
+            }
+        }
+
+        if (color == WHITE || color == null) {
             // Need to iter through the rows backwards so it doesn't print upsidedown
             for (int i = board.length - 1; i >= 0; i--) {
                 boardString.append(SET_BG_COLOR_BLACK + " " + (i + 1) + " " + RESET);
                 for (int j = 0 ; j < Arrays.copyOfRange(board[i], 0, 8).length; j++) {
-                    boardString.append(drawSquare(board, i, j));
+                    boolean highlighted = false;
+                    if (validSquares.contains(new ChessPosition(i, j))) {highlighted = true;}
+                    boardString.append(drawSquare(board, i, j, highlighted));
                 }
                 boardString.append("\n");
             }
@@ -241,7 +420,9 @@ public class ChessClient {
             for (int i = 0; i < board.length; i++) {
                 boardString.append(SET_BG_COLOR_BLACK + " " + (i + 1) + " " + RESET);
                 for (int j = Arrays.copyOfRange(board[i], 0, 8).length - 1; j >= 0 ; j--) {
-                    boardString.append(drawSquare(board, i, j));
+                    boolean highlighted = false;
+                    if (validSquares.contains(new ChessPosition(i, j))) {highlighted = true;}
+                    boardString.append(drawSquare(board, i, j, highlighted));
                 }
                 boardString.append("\n");
             }
@@ -268,10 +449,11 @@ public class ChessClient {
         };
     }
 
-    private String drawSquare(ChessPiece[][] board, int i, int j) {
+    private String drawSquare(ChessPiece[][] board, int i, int j, boolean highlighted) {
         StringBuilder squareString = new StringBuilder();
         ChessPiece square =  Arrays.copyOfRange(board[i], 0, 8)[j];
         String squareColor = ((i + j) % 2 == 0) ? SET_BG_COLOR_DARK_GREEN : SET_BG_COLOR_LIGHT_GREY;
+        if (highlighted) {squareColor = SET_BG_COLOR_MAGENTA;}
         squareString.append(squareColor);
         if (square != null) {
             String pieceColor = (square.getTeamColor() == WHITE) ? SET_TEXT_COLOR_WHITE : SET_TEXT_COLOR_BLACK;
@@ -284,9 +466,23 @@ public class ChessClient {
 
         return squareString.toString();
     }
+    
 
+    public void loadGame(String message) {
+        GameMessage gameMessage = new Gson().fromJson(message, GameMessage.class);
+        localGame = gameMessage.game;
 
-    public void receiveMessage(ServerMessage serverMessage) {
-//        Needs a switch for all ServerMessages
+        drawBoard(localGame.game(), localColor, null);
+    }
+
+    public void notification(String message) {
+        NotificationMessage notificationMessage = new Gson().fromJson(message, NotificationMessage.class);
+        System.out.println(notificationMessage.message);
+
+    }
+
+    public void error(String message) {
+        ErrorMessage errorMessage = new Gson().fromJson(message, ErrorMessage.class);
+        System.out.println(SET_TEXT_COLOR_RED + errorMessage.errorMessage + RESET);
     }
 }

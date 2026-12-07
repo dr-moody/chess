@@ -25,9 +25,11 @@ import websocket.messages.ServerMessage;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static chess.ChessGame.TeamColor.BLACK;
 import static chess.ChessGame.TeamColor.WHITE;
 import static websocket.messages.ServerMessage.ServerMessageType.*;
 
@@ -61,9 +63,7 @@ public class Server {
                 ;
     }
 
-    private void onConnect(WsConnectContext ctx) {
-        System.out.println("WebSocket active");
-    }
+    private void onConnect(WsConnectContext ctx) {}
 
     private void onMessage(WsMessageContext ctx) {
         UserGameCommand command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
@@ -71,7 +71,6 @@ public class Server {
             case CONNECT -> connect(
                     command.getAuthToken(),
                     command.getGameID(),
-                    command.getColor(),
                     ctx
             );
             case MAKE_MOVE -> makeMove(
@@ -81,103 +80,118 @@ public class Server {
             case LEAVE -> leave(
                     command.getAuthToken(),
                     command.getGameID(),
-                    command.getColor(),
                     ctx
             );
             case RESIGN -> resign(
                     command.getAuthToken(),
                     command.getGameID(),
-                    command.getColor(),
                     ctx);
         }
     }
 
-    private void onClose(WsCloseContext ctx) {
-        System.out.println("WebSocket closed");
-    }
+    private void onClose(WsCloseContext ctx) {}
     
-    private void connect(String authToken, int gameID, ChessGame.TeamColor color, WsMessageContext ctx) {
-        GameData game;
-        String username;
+    private void connect(String authToken, int gameID, WsMessageContext ctx) {
         try {
-            username = service.serviceAuthDAO.verifyAuth(authToken);
+
+            GameData game = service.serviceGameDAO.getGame(gameID);
+            if (game == null) {throw new DataAccessException("");}
+            String username = service.serviceAuthDAO.verifyAuth(authToken);
+
             if (username == null) {
                 throw new DataAccessException("");
             }
+            ChessGame.TeamColor color;
 
-                try {
-                    game = service.serviceGameDAO.getGame(gameID);
-                    if (game == null) {
-                        throw new DataAccessException("");
-                    }
+            if (Objects.equals(game.whiteUsername(), username)) {color = WHITE;}
+            else if (Objects.equals(game.blackUsername(), username)) {color = BLACK;}
+            else {color = null;}
 
-                    for (Session session : mapper.getSessions(gameID)) {
-                        try {
-                            String content;
-                            if (color != null) {
-                                content = username + " joined the game as " + color;
-                            } else {
-                                content = username + " joined the game as observer";
-                            }
-                            session.getRemote().sendString(
-                                    new Gson().toJson(new NotificationMessage(content))
-                            );
-                        } catch (IOException _) {
-                        }
-                    }
-
-                    mapper.add(gameID, ctx.session);
-                    ctx.send(new Gson().toJson(new GameMessage(game)));
-                } catch (DataAccessException _) {
-                    ctx.send(new Gson().toJson(new ErrorMessage("error: invalid game")));
+            try {
+                game = service.serviceGameDAO.getGame(gameID);
+                if (game == null) {
+                    throw new DataAccessException("");
                 }
+
+                for (Session session : mapper.getSessions(gameID)) {
+                    try {
+                        String content;
+                        if (color != null) {
+                            content = username + " joined the game as " + color;
+                        } else {
+                            content = username + " joined the game as observer";
+                        }
+                        session.getRemote().sendString(
+                                new Gson().toJson(new NotificationMessage(content))
+                        );
+                    } catch (IOException _) {
+                    }
+                }
+
+                mapper.add(gameID, ctx.session);
+                ctx.send(new Gson().toJson(new GameMessage(game)));
+            } catch (DataAccessException _) {
+                ctx.send(new Gson().toJson(new ErrorMessage("error: invalid game")));
+            }
             } catch(DataAccessException _){
                 ctx.send(new Gson().toJson(new ErrorMessage("error: not authenticated")));
             }
 
     }
 
-    private void leave(String authToken, int gameID, ChessGame.TeamColor color, WsMessageContext ctx) {
+    private void leave(String authToken, int gameID, WsMessageContext ctx) {
         mapper.remove(ctx.session);
-
-        if (color != null) {
-            try {
-                String username = service.serviceAuthDAO.verifyAuth(authToken);
-                GameData game = service.serviceGameDAO.getGame(gameID);
-                String white = game.whiteUsername();
-                String black = game.blackUsername();
-
-                if (color == WHITE) {
-                    white = null;
-                } else {
-                    black = null;
-                }
-
-                service.serviceGameDAO.updateGame(new GameData(gameID, white, black, game.gameName(), game.game()));
-
-                for (Session session : mapper.getSessions(gameID)) {
-                    try {
-                        String content;
-                        content = username + " (" + color + ") left the game";
-                        session.getRemote().sendString(
-                                new Gson().toJson(new NotificationMessage(content))
-                        );
-                    } catch (IOException _) {}
-                }
-
-            } catch (DataAccessException _) {
-                ctx.send(new Gson().toJson(new ErrorMessage("error: failed to leave")));
-            }
-        }
-    }
-
-    private void resign(String authToken, int gameID, ChessGame.TeamColor color, WsMessageContext ctx) {
 
         try {
             String username = service.serviceAuthDAO.verifyAuth(authToken);
             GameData game = service.serviceGameDAO.getGame(gameID);
+            String white = game.whiteUsername();
+            String black = game.blackUsername();
 
-            if (!Objects.equals(username, game.whiteUsername()) | !Objects.equals(username, game.blackUsername())) {
+            ChessGame.TeamColor color;
+
+            if (Objects.equals(game.whiteUsername(), username)) {color = WHITE;}
+            else if (Objects.equals(game.blackUsername(), username)) {color = BLACK;}
+            else {color = null;}
+
+            if (color == WHITE) {
+                white = null;
+            } else {
+                black = null;
+            }
+
+            service.serviceGameDAO.updateGame(new GameData(gameID, white, black, game.gameName(), game.game()));
+
+            for (Session session : mapper.getSessions(gameID)) {
+                try {
+                    String content;
+                    content = username + " (" + color + ") left the game";
+                    session.getRemote().sendString(
+                            new Gson().toJson(new NotificationMessage(content))
+                    );
+                } catch (IOException _) {}
+            }
+
+        } catch (DataAccessException _) {
+            ctx.send(new Gson().toJson(new ErrorMessage("error: failed to leave")));
+        }
+
+    }
+
+    private void resign(String authToken, int gameID, WsMessageContext ctx) {
+
+        try {
+            String username = service.serviceAuthDAO.verifyAuth(authToken);
+            if (username == null) {throw new DataAccessException("");}
+            GameData game = service.serviceGameDAO.getGame(gameID);
+
+            ChessGame.TeamColor color;
+
+            if (Objects.equals(game.whiteUsername(), username)) {color = WHITE;}
+            else if (Objects.equals(game.blackUsername(), username)) {color = BLACK;}
+            else {color = null;}
+
+            if (!Objects.equals(username, game.whiteUsername()) && !Objects.equals(username, game.blackUsername())) {
                 throw new DataAccessException("not playing");
             }
 
@@ -219,27 +233,36 @@ public class Server {
                 throw new DataAccessException("not playing");
             }
 
+            if ((!Objects.equals(username, game.whiteUsername()) && game.game().getTeamTurn() == WHITE) ||
+                    (!Objects.equals(username, game.blackUsername()) && game.game().getTeamTurn() == BLACK)) {
+                throw new DataAccessException("you can't move the other player's pieces");
+            }
+
             if (!game.game().isGameOn()) {throw new DataAccessException("game already over");}
             if (game.game().getTeamTurn() != color) {throw new DataAccessException("not your turn");}
 
             try {
                 game.game().makeMove(move);
+                if (color == WHITE) {game.game().setTeamTurn(BLACK);}
+                else {game.game().setTeamTurn(WHITE);}
                 service.serviceGameDAO.updateGame(game);
 
                 String stateContent = "";
 
-                if (game.game().isInCheckmate(color)) {
-                    stateContent = "checkmate";
-                    game.game().setGameOn(false);
-                    service.serviceGameDAO.updateGame(game);
-                }
-                if (game.game().isInStalemate(color)) {
-                    stateContent = "stalemate";
-                    game.game().setGameOn(false);
-                    service.serviceGameDAO.updateGame(game);
-                }
-                if (game.game().isInCheck(color)) {
-                    stateContent = "check";
+                for (ChessGame.TeamColor checkColor : List.of(WHITE, BLACK)) {
+                    if (game.game().isInCheckmate(checkColor)) {
+                        stateContent = username + "(" + checkColor + ")" + " checkmated";
+                        game.game().setGameOn(false);
+                        service.serviceGameDAO.updateGame(game);
+                    }
+                    if (game.game().isInStalemate(checkColor)) {
+                        stateContent = username + "(" + checkColor + ")" + " stalemated";
+                        game.game().setGameOn(false);
+                        service.serviceGameDAO.updateGame(game);
+                    }
+                    if (game.game().isInCheck(checkColor)) {
+                        stateContent = username + "(" + checkColor + ")" + " in check";
+                    }
                 }
 
                 for (Session session : mapper.getSessions(gameID)) {
@@ -255,7 +278,7 @@ public class Server {
                         );
                         }
 
-                        if (stateContent.isEmpty()) {
+                        if (!stateContent.isEmpty()) {
                             session.getRemote().sendString(
                                     new Gson().toJson(new NotificationMessage(stateContent))
                             );
