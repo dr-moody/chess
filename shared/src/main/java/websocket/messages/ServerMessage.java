@@ -17,11 +17,8 @@ public class ServerMessage {
         NOTIFICATION
     }
 
-    public String content;
-
-    public ServerMessage(ServerMessageType type, String content) {
+    public ServerMessage(ServerMessageType type) {
         this.serverMessageType = type;
-        this.content = content;
     }
 
     public ServerMessageType getServerMessageType() {

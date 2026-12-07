@@ -44,18 +44,19 @@ public class WebSocketManager extends Endpoint {
     }
 
     public void onMessage(String message) {
-        System.out.println(message);
+        ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
+        System.out.println(serverMessage.content);
 //        ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
 //        client.receiveMessage(serverMessage);
     }
 
 
 
-    public static void main (String[] args) throws DeploymentException, IOException {
-
-        WebSocketManager manager = new WebSocketManager(new ChessClient("8080"));
-        manager.session.getBasicRemote().sendText("hello");
-        System.out.println("Waiting for a reply. Press Enter to disconnect.");
-        System.in.read();
-    }
+//    public static void main (String[] args) throws DeploymentException, IOException {
+//
+//        WebSocketManager manager = new WebSocketManager(new ChessClient("8080"));
+//        manager.session.getBasicRemote().sendText("hello");
+//        System.out.println("Waiting for a reply. Press Enter to disconnect.");
+//        System.in.read();
+//    }
 }

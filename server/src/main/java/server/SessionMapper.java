@@ -27,7 +27,8 @@ public class SessionMapper {
     }
 
     public HashSet<Session> getSessions (int gameID) {
-        return sessionMap.get(gameID);
+        if(sessionMap.containsKey(gameID)) {return sessionMap.get(gameID);}
+        return new HashSet<>();
     }
 
 

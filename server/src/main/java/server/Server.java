@@ -2,6 +2,7 @@ package server;
 
 import chess.ChessGame;
 import chess.ChessMove;
+import chess.ChessPosition;
 import chess.InvalidMoveException;
 import com.google.gson.Gson;
 import dataaccess.DataAccessException;
@@ -17,6 +18,9 @@ import service.Service;
 import service.ServiceResponse;
 import websocket.commands.MakeMoveCommand;
 import websocket.commands.UserGameCommand;
+import websocket.messages.ErrorMessage;
+import websocket.messages.GameMessage;
+import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 import java.io.IOException;
@@ -97,32 +101,40 @@ public class Server {
         String username;
         try {
             username = service.serviceAuthDAO.verifyAuth(authToken);
-            try {
-                game = service.serviceGameDAO.getGame(gameID);
-                if (game == null) {throw new DataAccessException("");}
-
-                for (Session session : mapper.getSessions(gameID)) {
-                    try {
-                        String content;
-                        if (color != null) {
-                            content = username + " joined the game as " + color;
-                        } else {
-                            content = username + " joined the game as observer";
-                        }
-                        session.getRemote().sendString(
-                                new Gson().toJson(new ServerMessage(NOTIFICATION, content))
-                        );
-                    } catch (IOException _) {}
-                }
-
-                mapper.add(gameID, ctx.session);
-                ctx.send(new ServerMessage(LOAD_GAME, new Gson().toJson(game)));
-            } catch (DataAccessException _) {
-                ctx.send(new ServerMessage(ERROR, "error: invalid game"));
+            if (username == null) {
+                throw new DataAccessException("");
             }
-        } catch (DataAccessException _) {
-            ctx.send(new ServerMessage(ERROR, "error: not authenticated"));
-        }
+
+                try {
+                    game = service.serviceGameDAO.getGame(gameID);
+                    if (game == null) {
+                        throw new DataAccessException("");
+                    }
+
+                    for (Session session : mapper.getSessions(gameID)) {
+                        try {
+                            String content;
+                            if (color != null) {
+                                content = username + " joined the game as " + color;
+                            } else {
+                                content = username + " joined the game as observer";
+                            }
+                            session.getRemote().sendString(
+                                    new Gson().toJson(new NotificationMessage(content))
+                            );
+                        } catch (IOException _) {
+                        }
+                    }
+
+                    mapper.add(gameID, ctx.session);
+                    ctx.send(new Gson().toJson(new GameMessage(game)));
+                } catch (DataAccessException _) {
+                    ctx.send(new Gson().toJson(new ErrorMessage("error: invalid game")));
+                }
+            } catch(DataAccessException _){
+                ctx.send(new Gson().toJson(new ErrorMessage("error: not authenticated")));
+            }
+
     }
 
     private void leave(String authToken, int gameID, ChessGame.TeamColor color, WsMessageContext ctx) {
@@ -148,13 +160,13 @@ public class Server {
                         String content;
                         content = username + " (" + color + ") left the game";
                         session.getRemote().sendString(
-                                new Gson().toJson(new ServerMessage(NOTIFICATION, content))
+                                new Gson().toJson(new NotificationMessage(content))
                         );
                     } catch (IOException _) {}
                 }
 
             } catch (DataAccessException _) {
-                ctx.send(new ServerMessage(ERROR, "error: failed to leave"));
+                ctx.send(new Gson().toJson(new ErrorMessage("error: failed to leave")));
             }
         }
     }
@@ -181,27 +193,29 @@ public class Server {
                     String content;
                     content = username + " (" + color + ") resigned";
                     session.getRemote().sendString(
-                            new Gson().toJson(new ServerMessage(NOTIFICATION, content))
+                            new Gson().toJson(new NotificationMessage(content))
                     );
                 } catch (IOException _) {}
             }
 
         } catch (DataAccessException e) {
-            ctx.send(new ServerMessage(ERROR, "error: failed to resign - " + e.getMessage()));
+            ctx.send(new Gson().toJson(new ErrorMessage("error: failed to resign - " + e.getMessage())));
         }
     }
     
     private void makeMove(MakeMoveCommand command, WsMessageContext ctx) {
         String authToken = command.getAuthToken();
         int gameID = command.getGameID();
-        ChessGame.TeamColor color = command.getColor();
+        ChessPosition position = command.move.getStartPosition();
         ChessMove move = command.move;
 
         try {
             String username = service.serviceAuthDAO.verifyAuth(authToken);
             GameData game = service.serviceGameDAO.getGame(gameID);
 
-            if (!Objects.equals(username, game.whiteUsername()) | !Objects.equals(username, game.blackUsername())) {
+            ChessGame.TeamColor color = game.game().getBoard().getPiece(position).getTeamColor();
+
+            if (!Objects.equals(username, game.whiteUsername()) && !Objects.equals(username, game.blackUsername())) {
                 throw new DataAccessException("not playing");
             }
 
@@ -231,19 +245,19 @@ public class Server {
                 for (Session session : mapper.getSessions(gameID)) {
                     try {
                         session.getRemote().sendString(
-                                new Gson().toJson(new ServerMessage(LOAD_GAME, new Gson().toJson(game)))
+                                new Gson().toJson(new GameMessage(game))
                         );
                         String content;
                         content = username + " (" + color + ") moved " + move.toString();
                         if (session != ctx.session) {
                         session.getRemote().sendString(
-                                new Gson().toJson(new ServerMessage(NOTIFICATION, content))
+                                new Gson().toJson(new NotificationMessage(content))
                         );
                         }
 
                         if (stateContent.isEmpty()) {
                             session.getRemote().sendString(
-                                    new Gson().toJson(new ServerMessage(NOTIFICATION, stateContent))
+                                    new Gson().toJson(new NotificationMessage(stateContent))
                             );
                         }
 
@@ -256,7 +270,7 @@ public class Server {
 
 
         } catch (DataAccessException e) {
-            ctx.send(new ServerMessage(ERROR, "error: failed to make move - " + e.getMessage()));
+            ctx.send(new Gson().toJson(new ErrorMessage("error: failed to make move - " + e.getMessage())));
         }
     }
 
