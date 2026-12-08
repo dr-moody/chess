@@ -280,7 +280,6 @@ public class ChessClient {
     private String createGame() throws ResponseException {
         System.out.println("Please enter a game name");
         String gameName = scanner.nextLine();
-
         facade.createGame(gameName, auth);
         return "Successfully created game";
     }
@@ -290,7 +289,6 @@ public class ChessClient {
         auth = "";
         state = SIGNEDOUT;
         user = null;
-
         return "Logged out";
     }
 
@@ -317,7 +315,6 @@ public class ChessClient {
         ArrayList<Integer> gameNums = getGameNum();
         int gameID = gameNums.get(0);
         int gameNum = gameNums.get(1);
-
         String colorText = "";
         boolean triedYet = false;
         while (colorText.isEmpty() || (colorText.toLowerCase(Locale.ROOT).charAt(0) != 'w' &&
@@ -333,7 +330,6 @@ public class ChessClient {
              localColor = color;
              inGame = true;
              try {
-                 
                  socket.send(new UserGameCommand(UserGameCommand.CommandType.CONNECT, auth, gameID));
              } catch (Exception e) {System.out.println("Connection error: " + e.getMessage());}
              return drawBoard(localGame.game(), localColor, null);
@@ -441,10 +437,10 @@ public class ChessClient {
         } else {
             for (int i = 0; i < board.length; i++) {
                 boardString.append(SET_BG_COLOR_BLACK + " " + (i + 1) + " " + RESET);
-                for (int j = Arrays.copyOfRange(board[i], 0, 8).length - 1; j >= 0 ; j--) {
+                for (int k = Arrays.copyOfRange(board[i], 0, 8).length - 1; k >= 0 ; k--) {
                     boolean highlighted = false;
-                    if (validSquares.contains(new ChessPosition(i, j))) {highlighted = true;}
-                    boardString.append(drawSquare(board, i, j, highlighted));
+                    if (validSquares.contains(new ChessPosition(i, k))) {highlighted = true;}
+                    boardString.append(drawSquare(board, i, k, highlighted));
                 }
                 boardString.append("\n");
             }

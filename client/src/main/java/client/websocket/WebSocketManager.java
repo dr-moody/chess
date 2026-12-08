@@ -1,10 +1,5 @@
 package client.websocket;
 
-//import remote.NotificationObserver;
-//import webSocketMessages.Action;
-//import webSocketMessages.Notification;
-
-import chess.ChessPiece;
 import client.ChessClient;
 import com.google.gson.Gson;
 import jakarta.websocket.*;
@@ -14,8 +9,6 @@ import websocket.messages.ServerMessage;
 
 import java.io.IOException;
 import java.net.URI;
-
-import static websocket.messages.ServerMessage.ServerMessageType.*;
 
 public class WebSocketManager extends Endpoint {
 
