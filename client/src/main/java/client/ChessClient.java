@@ -151,7 +151,7 @@ public class ChessClient {
 
 
             try {
-                socket.connectToServer();
+                
                 socket.send(new MakeMoveCommand(auth, localGame.gameID(), move));
                 localGame.game().makeMove(move);
 
@@ -216,7 +216,7 @@ public class ChessClient {
         if (!Objects.equals(confirmation, "y")) {return "Skipped resignation";}
 
         try {
-            socket.connectToServer();
+            
             socket.send(new UserGameCommand(UserGameCommand.CommandType.RESIGN, auth, localGame.gameID()));
         } catch (Exception e) {
             return "Error resigning: " + e.getMessage();
@@ -227,7 +227,7 @@ public class ChessClient {
 
     private String leave() {
         try {
-            socket.connectToServer();
+            
             socket.send(new UserGameCommand(UserGameCommand.CommandType.LEAVE, auth, localGame.gameID()));
         } catch (Exception e) {
             return "Error leaving: " + e.getMessage();
@@ -333,7 +333,7 @@ public class ChessClient {
              localColor = color;
              inGame = true;
              try {
-                 socket.connectToServer();
+                 
                  socket.send(new UserGameCommand(UserGameCommand.CommandType.CONNECT, auth, gameID));
              } catch (Exception e) {System.out.println("Connection error: " + e.getMessage());}
              return drawBoard(localGame.game(), localColor, null);
@@ -491,11 +491,11 @@ public class ChessClient {
     
 
     public void loadGame(String message) {
-        System.out.println("game loaded");
+
         GameMessage gameMessage = new Gson().fromJson(message, GameMessage.class);
         localGame = gameMessage.game;
 
-        drawBoard(localGame.game(), localColor, null);
+        System.out.println(drawBoard(localGame.game(), localColor, null));
     }
 
     public void notification(String message) {

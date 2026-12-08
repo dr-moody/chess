@@ -25,6 +25,7 @@ public class WebSocketManager extends Endpoint {
     public WebSocketManager(ChessClient client) throws DeploymentException, IOException {
         this.client = client;
         connectToServer();
+        session.setMaxIdleTimeout(0);
     }
 
     public void connectToServer() throws DeploymentException, IOException {

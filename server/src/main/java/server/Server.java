@@ -24,6 +24,7 @@ import websocket.messages.NotificationMessage;
 import websocket.messages.ServerMessage;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -63,7 +64,10 @@ public class Server {
                 ;
     }
 
-    private void onConnect(WsConnectContext ctx) {System.out.println("Connection opened");}
+    private void onConnect(WsConnectContext ctx) {
+        ctx.session.setIdleTimeout(Duration.ZERO);
+        System.out.println("Connection opened");
+    }
 
     private void onMessage(WsMessageContext ctx) {
 
