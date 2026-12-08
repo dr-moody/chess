@@ -290,17 +290,7 @@ public class Server {
                         );
                         String content;
                         content = username + " (" + color + ") moved " + move.toString();
-                        if (session != ctx.session) {
-                        session.getRemote().sendString(
-                                new Gson().toJson(new NotificationMessage(content))
-                        );
-                        }
-
-                        if (!stateContent.isEmpty()) {
-                            session.getRemote().sendString(
-                                    new Gson().toJson(new NotificationMessage(stateContent))
-                            );
-                        }
+                        stateContentNotifier(session, ctx, content, stateContent);
 
                     } catch (IOException _) {}
                 }
@@ -312,6 +302,20 @@ public class Server {
 
         } catch (DataAccessException e) {
             ctx.send(new Gson().toJson(new ErrorMessage("error: failed to make move - " + e.getMessage())));
+        }
+    }
+
+    private void stateContentNotifier(Session session, WsMessageContext ctx, String content, String stateContent) throws IOException {
+        if (session != ctx.session) {
+            session.getRemote().sendString(
+                    new Gson().toJson(new NotificationMessage(content))
+            );
+        }
+
+        if (!stateContent.isEmpty()) {
+            session.getRemote().sendString(
+                    new Gson().toJson(new NotificationMessage(stateContent))
+            );
         }
     }
 

@@ -124,17 +124,7 @@ public class ChessClient {
                         System.out.println("Please enter q, r, b or n");
                         String input = scanner.nextLine();
 
-                        promotion = switch (input) {
-                            case "q" -> QUEEN;
-                            case "r" -> ROOK;
-                            case "b" -> BISHOP;
-                            case "n" -> KNIGHT;
-                            default -> null;
-                        };
-
-                        if (promotion == null) {
-                            System.out.println("Invalid selection");
-                        }
+                        promotion = pieceMapper(input);
                     }
                 }
             } catch (Exception _) {}
@@ -168,6 +158,22 @@ public class ChessClient {
 
 
 
+    }
+
+    private ChessPiece.PieceType pieceMapper(String input) {
+        ChessPiece.PieceType promotion = switch (input) {
+            case "q" -> QUEEN;
+            case "r" -> ROOK;
+            case "b" -> BISHOP;
+            case "n" -> KNIGHT;
+            default -> null;
+        };
+
+        if (promotion == null) {
+            System.out.println("Invalid selection");
+        }
+
+        return promotion;
     }
 
     private ChessPosition parse() {
