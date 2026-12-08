@@ -27,7 +27,7 @@ public class WebSocketManager extends Endpoint {
         connectToServer();
     }
 
-    private void connectToServer() throws DeploymentException, IOException {
+    public void connectToServer() throws DeploymentException, IOException {
         session = ContainerProvider.getWebSocketContainer().connectToServer(
                 this,
                 ClientEndpointConfig.Builder.create().build(),
@@ -47,12 +47,11 @@ public class WebSocketManager extends Endpoint {
 
     public void onMessage(String message) {
         ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
+
         switch (serverMessage.getServerMessageType()) {
             case LOAD_GAME -> client.loadGame(message);
             case NOTIFICATION -> client.notification(message);
             case ERROR -> client.error(message);
         }
-//        ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
-//        client.receiveMessage(serverMessage);
     }
 }

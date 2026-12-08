@@ -63,10 +63,14 @@ public class Server {
                 ;
     }
 
-    private void onConnect(WsConnectContext ctx) {}
+    private void onConnect(WsConnectContext ctx) {System.out.println("Connection opened");}
 
     private void onMessage(WsMessageContext ctx) {
+
         UserGameCommand command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
+
+        System.out.println("Command: " + command.getCommandType());
+
         switch (command.getCommandType()) {
             case CONNECT -> connect(
                     command.getAuthToken(),
@@ -89,7 +93,7 @@ public class Server {
         }
     }
 
-    private void onClose(WsCloseContext ctx) {}
+    private void onClose(WsCloseContext ctx) {System.out.println("Connection closed");}
     
     private void connect(String authToken, int gameID, WsMessageContext ctx) {
         try {
@@ -117,6 +121,7 @@ public class Server {
                     try {
                         String content;
                         if (color != null) {
+
                             content = username + " joined the game as " + color;
                         } else {
                             content = username + " joined the game as observer";
@@ -128,6 +133,7 @@ public class Server {
                     }
                 }
 
+                System.out.println("successful join");
                 mapper.add(gameID, ctx.session);
                 ctx.send(new Gson().toJson(new GameMessage(game)));
             } catch (DataAccessException _) {
@@ -161,6 +167,7 @@ public class Server {
             }
 
             service.serviceGameDAO.updateGame(new GameData(gameID, white, black, game.gameName(), game.game()));
+            System.out.println("successful leave");
 
             for (Session session : mapper.getSessions(gameID)) {
                 try {
@@ -201,6 +208,7 @@ public class Server {
 
             game.game().setGameOn(false);
             service.serviceGameDAO.updateGame(game);
+            System.out.println("successful resign");
 
             for (Session session : mapper.getSessions(gameID)) {
                 try {
@@ -246,6 +254,7 @@ public class Server {
                 if (color == WHITE) {game.game().setTeamTurn(BLACK);}
                 else {game.game().setTeamTurn(WHITE);}
                 service.serviceGameDAO.updateGame(game);
+                System.out.println("successful move");
 
                 String stateContent = "";
 
