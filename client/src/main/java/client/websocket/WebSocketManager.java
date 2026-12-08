@@ -8,7 +8,7 @@ import chess.ChessPiece;
 import client.ChessClient;
 import com.google.gson.Gson;
 import jakarta.websocket.*;
-import org.eclipse.jetty.websocket.api.annotations.OnWebSocketMessage;
+
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
 
