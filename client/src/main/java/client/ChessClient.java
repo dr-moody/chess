@@ -138,26 +138,15 @@ public class ChessClient {
             } catch (Exception _) {
                 System.out.println("Invalid move");
             }
-
-
             try {
-                
                 socket.send(new MakeMoveCommand(auth, localGame.gameID(), move));
                 localGame.game().makeMove(move);
-
                 return "Successfully moved";
-
-
             } catch (Exception e) {
                 return "Error moving - " + e.getMessage();
-
             }
         }
-
         return "Error moving";
-
-
-
     }
 
     private ChessPiece.PieceType pieceMapper(String input) {
