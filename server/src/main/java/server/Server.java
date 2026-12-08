@@ -122,29 +122,36 @@ public class Server {
                 }
 
                 for (Session session : mapper.getSessions(gameID)) {
+                    try {
+                        contentNotifier(username, color, session);
 
-                        String content;
-                        if (color != null) {
-                            content = username + " joined the game as " + color;
-                        } else {
-                            content = username + " joined the game as observer";
-                        }
-                        session.getRemote().sendString(
-                                new Gson().toJson(new NotificationMessage(content))
-                        );
-
+                    } catch (IOException _) {
+                    }
                 }
 
                 System.out.println("successful join");
                 mapper.add(gameID, ctx.session);
                 ctx.send(new Gson().toJson(new GameMessage(game)));
-            } catch (Exception _) {
+            } catch (DataAccessException _) {
                 ctx.send(new Gson().toJson(new ErrorMessage("error: invalid game")));
             }
             } catch(DataAccessException _){
                 ctx.send(new Gson().toJson(new ErrorMessage("error: not authenticated")));
             }
 
+    }
+
+    private void contentNotifier(String username, ChessGame.TeamColor color, Session session) throws IOException {
+        String content;
+        if (color != null) {
+
+            content = username + " joined the game as " + color;
+        } else {
+            content = username + " joined the game as observer";
+        }
+        session.getRemote().sendString(
+                new Gson().toJson(new NotificationMessage(content))
+        );
     }
 
     private void leave(String authToken, int gameID, WsMessageContext ctx) {
@@ -277,7 +284,7 @@ public class Server {
                 }
 
                 for (Session session : mapper.getSessions(gameID)) {
-
+                    try {
                         session.getRemote().sendString(
                                 new Gson().toJson(new GameMessage(game))
                         );
@@ -295,10 +302,10 @@ public class Server {
                             );
                         }
 
-
+                    } catch (IOException _) {}
                 }
 
-            } catch (Exception e) {
+            } catch (InvalidMoveException e) {
                 throw new DataAccessException(e.getMessage());
             }
 
