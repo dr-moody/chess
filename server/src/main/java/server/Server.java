@@ -122,10 +122,9 @@ public class Server {
                 }
 
                 for (Session session : mapper.getSessions(gameID)) {
-                    try {
+
                         String content;
                         if (color != null) {
-
                             content = username + " joined the game as " + color;
                         } else {
                             content = username + " joined the game as observer";
@@ -133,14 +132,13 @@ public class Server {
                         session.getRemote().sendString(
                                 new Gson().toJson(new NotificationMessage(content))
                         );
-                    } catch (IOException _) {
-                    }
+
                 }
 
                 System.out.println("successful join");
                 mapper.add(gameID, ctx.session);
                 ctx.send(new Gson().toJson(new GameMessage(game)));
-            } catch (DataAccessException _) {
+            } catch (Exception _) {
                 ctx.send(new Gson().toJson(new ErrorMessage("error: invalid game")));
             }
             } catch(DataAccessException _){
@@ -279,7 +277,7 @@ public class Server {
                 }
 
                 for (Session session : mapper.getSessions(gameID)) {
-                    try {
+
                         session.getRemote().sendString(
                                 new Gson().toJson(new GameMessage(game))
                         );
@@ -297,10 +295,10 @@ public class Server {
                             );
                         }
 
-                    } catch (IOException _) {}
+
                 }
 
-            } catch (InvalidMoveException e) {
+            } catch (Exception e) {
                 throw new DataAccessException(e.getMessage());
             }
 
